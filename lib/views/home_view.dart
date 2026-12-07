@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -17,16 +18,21 @@ class HomeView extends StatelessWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-            title: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.casino_rounded,
-                color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 8),
-            const Text(
-              'FAIR SHARE',
-              style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.5),
-            ),
-          ]),
+          title: const Text('Fair Share'),
           actions: [
+            if (kDebugMode)
+              PopupMenuButton<String>(
+                tooltip: 'Demo tools',
+                icon: const Icon(Icons.bug_report_outlined),
+                onSelected: (v) {
+                  if (v == 'error') vm.showError('Simulated storage failure');
+                  if (v == 'reload') vm.retry();
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'error', child: Text('Simulate error')),
+                  PopupMenuItem(value: 'reload', child: Text('Reload data')),
+                ],
+              ),
             IconButton(
               tooltip: 'Add roommate',
               icon: const Icon(Icons.person_add),
@@ -54,6 +60,8 @@ class HomeView extends StatelessWidget {
             },
             onComplete: (c) => _complete(context, vm, c),
             onToggleProgress: (c) => vm.toggleInProgress(c),
+            onRemove: (c) => _removeChore(context, vm, c),
+            onRetry: vm.retry,
           ),
           LeaderboardView(state: vm.state),
         ]),
@@ -74,6 +82,40 @@ class HomeView extends StatelessWidget {
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Nice'))],
       ),
     );
+  }
+
+  Future<void> _removeChore(BuildContext context, ChoreViewModel vm, Chore c) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Remove "${c.title}"?'),
+        content: Text(c.status == 'done'
+            ? 'Points already earned will stay on the leaderboard.'
+            : 'This chore will be deleted.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await vm.removeChore(c.id);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('"${c.title}" removed'),
+          action: SnackBarAction(label: 'Undo', onPressed: vm.undoRemoveChore),
+        ),
+      );
   }
 
   void _addMember(BuildContext context, ChoreViewModel vm) {

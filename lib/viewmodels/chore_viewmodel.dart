@@ -7,6 +7,8 @@ import '../services/storage_service.dart';
 
 enum ViewStatus { loading, error, empty, ready }
 
+/// Immutable snapshot of everything the views render.
+@immutable
 class ChoreState {
   final ViewStatus status;
   final List<Chore> chores;
@@ -41,11 +43,22 @@ class ChoreViewModel extends ChangeNotifier {
   ChoreState _state = const ChoreState();
   ChoreState get state => _state;
 
-  void _set(ChoreState s) { _state = s; notifyListeners(); }
+  /// Every state change goes through here, so the lists the views see
+  /// can never be modified from outside the ViewModel.
+  void _set(ChoreState s) {
+    _state = ChoreState(
+      status: s.status,
+      chores: List.unmodifiable(s.chores),
+      members: List.unmodifiable(s.members),
+      error: s.error,
+    );
+    notifyListeners();
+  }
 
   ViewStatus _statusFor(List<Chore> c) => c.isEmpty ? ViewStatus.empty : ViewStatus.ready;
 
   Future<void> start() async {
+    _set(const ChoreState(status: ViewStatus.loading));
     try {
       final (members, chores) = await _storage.load();
       _set(ChoreState(members: members, chores: chores, status: _statusFor(chores)));
@@ -53,6 +66,18 @@ class ChoreViewModel extends ChangeNotifier {
       _set(ChoreState(status: ViewStatus.error, error: e.toString()));
     }
   }
+
+  /// Used by the error screen's Retry button. The short pause lets the
+  /// loading spinner show instead of flashing past.
+  Future<void> retry() async {
+    _set(const ChoreState(status: ViewStatus.loading));
+    await Future.delayed(const Duration(milliseconds: 600));
+    await start();
+  }
+
+  /// Demo helper: puts the app into its error state on demand.
+  void showError(String message) =>
+      _set(_state.copyWith(status: ViewStatus.error, error: message));
 
   Future<void> _commit(List<Member> members, List<Chore> chores) async {
     _set(_state.copyWith(members: members, chores: chores, status: _statusFor(chores)));
@@ -117,6 +142,20 @@ class ChoreViewModel extends ChangeNotifier {
     _undoChores = null;
     await _commit(members, chores);
   }
+
+  /// Deletes a chore. Returns false if the id wasn't found.
+  Future<bool> removeChore(String choreId) async {
+    if (!_state.chores.any((c) => c.id == choreId)) return false;
+    _undoMembers = _state.members;
+    _undoChores = _state.chores;
+    await _commit(
+      _state.members,
+      _state.chores.where((c) => c.id != choreId).toList(),
+    );
+    return true;
+  }
+
+  Future<void> undoRemoveChore() => undoRemoveMember();
 
   /// Pure logic, so it's unit-testable. Avoids repeating the last person.
   static Member pickRoommate(List<Member> members, String? lastAssigned, Random rng) {

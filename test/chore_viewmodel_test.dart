@@ -68,4 +68,26 @@ void main() {
     expect(result, false);
     expect(vm.state.members.length, 2);
   });
-} 
+
+  test('state lists cannot be modified from outside', () {
+    expect(() => vm.state.chores.add(const Chore(id: 'x', title: 'x')),
+        throwsUnsupportedError);
+    expect(() => vm.state.members.clear(), throwsUnsupportedError);
+  });
+
+  test('removeChore deletes the chore and undo restores it', () async {
+    final id = vm.state.chores.first.id;
+
+    expect(await vm.removeChore(id), true);
+    expect(vm.state.chores, isEmpty);
+    expect(vm.state.status, ViewStatus.empty);
+
+    await vm.undoRemoveChore();
+    expect(vm.state.chores.length, 1);
+  });
+
+  test('removeChore with an unknown id changes nothing', () async {
+    expect(await vm.removeChore('nope'), false);
+    expect(vm.state.chores.length, 1);
+  });
+}

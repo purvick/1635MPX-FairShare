@@ -9,10 +9,11 @@ class ChoreListBody extends StatelessWidget {
     this.onComplete,
     this.onSpin,
     this.onToggleProgress,
+    this.onRemove,
     this.onRetry,
   });
   final ChoreState state;
-  final void Function(Chore)? onComplete, onSpin, onToggleProgress;
+  final void Function(Chore)? onComplete, onSpin, onToggleProgress, onRemove;
   final VoidCallback? onRetry;
 
   @override
@@ -46,11 +47,45 @@ class ChoreListBody extends StatelessWidget {
     }
   }
 
+  Widget _trailing(Chore c) {
+    final Widget? action = switch (c.status) {
+      'unassigned' => IconButton(
+          tooltip: 'Spin the wheel',
+          icon: const Icon(Icons.casino),
+          onPressed: () => onSpin?.call(c)),
+      'pending' => IconButton(
+          tooltip: 'Mark in progress',
+          icon: const Icon(Icons.play_circle_outline),
+          onPressed: () => onToggleProgress?.call(c)),
+      'in_progress' => IconButton(
+          tooltip: 'Mark not done',
+          icon: const Icon(Icons.pause_circle_outline),
+          onPressed: () => onToggleProgress?.call(c)),
+      _ => null,
+    };
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      ?action,
+      IconButton(
+        tooltip: 'Remove ${c.title}',
+        icon: const Icon(Icons.delete_outline),
+        onPressed: () => onRemove?.call(c),
+      ),
+    ]);
+  }
+
   Widget _card(BuildContext context, Chore c) {
     final who = state.members.where((m) => m.id == c.assignedTo).firstOrNull?.name;
     final isOpen = c.status == 'pending' || c.status == 'in_progress';
+    final scheme = Theme.of(context).colorScheme;
 
-    Widget card = Card(
+    final deleteBackground = Container(
+      color: scheme.error,
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 24),
+      child: Icon(Icons.delete, color: scheme.onError),
+    );
+
+    final card = Card(
       child: ListTile(
         isThreeLine: isOpen,
         title: Text(c.title),
@@ -63,38 +98,33 @@ class ChoreListBody extends StatelessWidget {
           _ => 'Not assigned yet',
         }),
         leading: Chip(label: Text('${c.points} pts')),
-        trailing: switch (c.status) {
-          'unassigned' => IconButton(
-              tooltip: 'Spin the wheel',
-              icon: const Icon(Icons.casino),
-              onPressed: () => onSpin?.call(c)),
-          'pending' => IconButton(
-              tooltip: 'Mark in progress',
-              icon: const Icon(Icons.play_circle_outline),
-              onPressed: () => onToggleProgress?.call(c)),
-          'in_progress' => IconButton(
-              tooltip: 'Mark not done',
-              icon: const Icon(Icons.pause_circle_outline),
-              onPressed: () => onToggleProgress?.call(c)),
-          _ => null,
-        },
+        trailing: _trailing(c),
       ),
     );
 
-    if (isOpen) {
-      card = Dismissible(
-        key: ValueKey(c.id),
-        direction: DismissDirection.startToEnd,
-        background: Container(
-          color: Colors.green.shade800,
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.only(left: 24),
-          child: const Icon(Icons.check, color: Colors.white),
-        ),
-        confirmDismiss: (_) async { onComplete?.call(c); return false; },
-        child: card,
-      );
-    }
-    return card;
+    return Dismissible(
+      key: ValueKey(c.id),
+      // Open chores: swipe right = complete, swipe left = remove.
+      // Other chores: swipe left = remove.
+      direction: isOpen ? DismissDirection.horizontal : DismissDirection.endToStart,
+      background: isOpen
+          ? Container(
+              color: Colors.green.shade800,
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.only(left: 24),
+              child: const Icon(Icons.check, color: Colors.white),
+            )
+          : deleteBackground,
+      secondaryBackground: isOpen ? deleteBackground : null,
+      confirmDismiss: (dir) async {
+        if (dir == DismissDirection.startToEnd) {
+          onComplete?.call(c);
+        } else {
+          onRemove?.call(c);
+        }
+        return false; // the ViewModel updates the list, not the widget
+      },
+      child: card,
+    );
   }
 }

@@ -18,6 +18,13 @@ void main() {
     expect(find.textContaining('No chores yet'), findsOneWidget);
   });
 
+  testWidgets('error shows message and Retry button', (t) async {
+    await t.pumpWidget(wrap(const ChoreState(
+        status: ViewStatus.error, error: 'boom')));
+    expect(find.textContaining('boom'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
   testWidgets('ready shows chore title and points', (t) async {
     await t.pumpWidget(wrap(const ChoreState(
       status: ViewStatus.ready,
@@ -25,5 +32,13 @@ void main() {
     )));
     expect(find.text('Dishes'), findsOneWidget);
     expect(find.text('15 pts'), findsOneWidget);
+  });
+
+  testWidgets('ready shows a remove button for each chore', (t) async {
+    await t.pumpWidget(wrap(const ChoreState(
+      status: ViewStatus.ready,
+      chores: [Chore(id: '1', title: 'Dishes', points: 15)],
+    )));
+    expect(find.byTooltip('Remove Dishes'), findsOneWidget);
   });
 }
