@@ -4,8 +4,6 @@
 
 Fair Share is a Flutter app that helps roommates split household chores without arguments. Add your roommates, add chores worth points, and spin an animated wheel to pick who does what. Finish a chore to earn points, climb the leaderboard, and level up your pet.
 
-- **Repository:** https://github.com/purvick/CS-1635--MPX-Roomate-Chore-App-Fair-Share-.git 
-
 ## App pitch
 
 Chore splitting usually ends in "I did it last time." Fair Share lets a wheel decide, so nobody argues. Every completed chore earns points, the leaderboard shows who is pulling their weight, and each roommate has a pet that evolves from an egg to a dragon as their points grow. 
